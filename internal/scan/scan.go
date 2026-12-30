@@ -68,6 +68,10 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 
 	e := &engine{ctx: ctx, client: client, cfg: cfg, req: req, static: isStaticAsset(req.URL)}
 
+	// Parameters already in the URL aren't hidden, and testing one replaces
+	// the value the page was given, which changes the page and reads as a hit.
+	words = withoutURLParams(words, req.URL)
+
 	// --- Stability probe -------------------------------------------------
 	logx.Run("Probing the target for stability")
 	if _, err := client.Do(ctx, req, nil); err != nil {
@@ -130,7 +134,7 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 	logx.Info("Analysing HTTP response for anomalies")
 
 	// --- Heuristic extraction from the baseline body --------------------
-	extracted := heuristic(r1.Body)
+	extracted := withoutURLParams(heuristic(r1.Body), req.URL)
 	if len(extracted) > 0 {
 		logx.Good("Extracted %d parameter name(s) from the response for priority testing", len(extracted))
 	}
@@ -545,4 +549,20 @@ func isStaticAsset(raw string) bool {
 	}
 	ext := strings.ToLower(path.Ext(u.Path))
 	return staticAssetExt[ext]
+}
+
+// withoutURLParams drops names already in the target URL's query string.
+func withoutURLParams(words []string, target string) []string {
+	u, err := url.Parse(target)
+	if err != nil || u.RawQuery == "" {
+		return words
+	}
+	have := u.Query()
+	out := make([]string, 0, len(words))
+	for _, w := range words {
+		if _, ok := have[w]; !ok {
+			out = append(out, w)
+		}
+	}
+	return out
 }

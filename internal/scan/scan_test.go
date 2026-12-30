@@ -331,3 +331,22 @@ func TestHeuristicSkipsFrameworkKeys(t *testing.T) {
 		t.Fatalf("heuristic dropped real candidates: %v", got)
 	}
 }
+
+// A parameter already in the URL isn't hidden. Testing it would replace the
+// page's own value, change the page and read as a hit.
+func TestScanSkipsParamsAlreadyInURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cat := r.URL.Query().Get("cat")
+		extra := ""
+		if r.URL.Query().Get("debug") != "" {
+			extra = "<pre>debug on</pre>"
+		}
+		fmt.Fprintf(w, `<html><body><form><input name="cat"></form>showing %s%s</body></html>`, cat, extra)
+	}))
+	defer srv.Close()
+
+	params, status, _ := runScan(t, "GET", srv.URL+"/feed?cat=camping", baseWords("cat", "debug"))
+	if status != StatusOK || !eq(params, []string{"debug"}) {
+		t.Fatalf("params = %v status = %v, want [debug] OK", params, status)
+	}
+}
