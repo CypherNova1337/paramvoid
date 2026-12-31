@@ -8,43 +8,32 @@ Finds the HTTP parameters a web application accepts but never tells you about.
 
 ## Overview
 
-Most web applications read more parameters than their own pages ever send. A
-page might link to:
+Apps read way more parameters than their pages ever send. The page links to
+`/account?id=1042`, but the code behind it might also take `debug`, `admin`,
+`is_staff` or `user_id`, and none of that shows up in the HTML, the JS or the
+docs. That's where a lot of access control bugs and forgotten debug modes
+are hiding, because nobody protects an input nobody remembers.
 
-```
-https://shop.example/account?id=1042
-```
+paramvoid looks for them. It grabs a normal response first so it knows what
+boring looks like, then throws a wordlist at the page in batches and watches
+for anything that comes back different (length, status, body, headers). A
+parameter the app ignores changes nothing. One it reads changes something.
 
-and the code behind it might also quietly accept `debug`, `admin`, `is_staff`,
-`redirect_to` or `user_id`: none of which appear anywhere in the HTML, the
-JavaScript, or the docs. Those forgotten parameters are where access-control
-bugs, hidden debug modes and mass-assignment issues live, because nobody
-remembers to protect an input nobody remembers exists.
+It tests in groups and only narrows down the groups that reacted, so a big
+wordlist costs a lot fewer requests than going one name at a time.
 
-paramvoid finds them. It sends a normal request first to learn what a boring
-response looks like, then works through a wordlist in batches, watching for the
-responses that come back *different*. A parameter the server ignores changes
-nothing. A parameter the server actually reads changes something - the length,
-the status, the body - and that difference is the signal.
+## Why I use it over the others
 
-Because it tests parameters in groups and then narrows down only the groups that
-reacted, it covers a large wordlist in a fraction of the requests a
-one-at-a-time scan would need.
-
-## Why
-
-- Nothing to install alongside it. One static binary, no runtime, no
-  dependency tree. The wordlist is compiled in, so it works the moment you
-  build it.
-- Adapts to the target's rate limiting instead of hammering through it:
-  it slows down on 429/503 and recovers, rather than getting you blocked.
-- **Resumable.** Long scans checkpoint to a file and pick up where they stopped.
-- GET, POST, JSON and XML bodies, not just query strings.
-- **Grades every finding** high / medium / low, so framework echo and static-file
-  noise label themselves instead of burying the parameters that matter, this is
-  what keeps a bulk scan of a modern site readable.
-- Routes through Burp so findings land in the proxy history you're already
-  working from.
+- It's one static binary with the wordlist built in. Nothing else to install.
+- It backs off when it sees 429s or 503s instead of getting you blocked.
+- Long scans can be resumed from a checkpoint file.
+- GET, POST, JSON and XML, not just query strings.
+- Every hit gets a high / medium / low grade. Pages that echo everything
+  back and static files get marked low, so on a big modern site the real
+  ones aren't buried under noise.
+- It skips parameters that are already in the URL you give it. They're not
+  hidden, and testing them just breaks the baseline.
+- You can push it through Burp so everything lands in your proxy history.
 
 ## Install
 
