@@ -1,7 +1,7 @@
 // Package anomaly implements Arjun's core idea: learn what a "normal" response
 // looks like from throwaway (junk) parameters, then flag any test request whose
 // response deviates from that baseline. A deviation means the server reacted to
-// one of the parameters we sent — i.e. it is a real, recognised parameter.
+// one of the parameters we sent - i.e. it is a real, recognised parameter.
 package anomaly
 
 import (
