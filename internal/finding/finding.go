@@ -2,7 +2,7 @@
 // confirmed and how much to trust it. paramvoid confirms a parameter when the
 // server's response reacts to it, but not all reactions are equal: a changed
 // status code or redirect is a strong signal the server branches on the
-// parameter, whereas a value simply echoed back into the page is weak — it is
+// parameter, whereas a value simply echoed back into the page is weak - it is
 // how SPA frameworks (Next.js and friends) treat *every* query key, so it
 // produces a lot of noise on modern targets. Recording the reason and a
 // confidence tier lets a bulk scan separate real handlers from framework echo
@@ -50,7 +50,7 @@ func (f *Finding) Note(n string) {
 }
 
 // Names returns just the parameter names from a slice of findings, preserving
-// order — used to keep the Arjun-compatible `params` list alongside the richer
+// order - used to keep the Arjun-compatible `params` list alongside the richer
 // findings.
 func Names(fs []Finding) []string {
 	out := make([]string, 0, len(fs))

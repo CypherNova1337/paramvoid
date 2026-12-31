@@ -68,6 +68,10 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 
 	e := &engine{ctx: ctx, client: client, cfg: cfg, req: req, static: isStaticAsset(req.URL)}
 
+	// Parameters already in the URL aren't hidden, and testing one replaces
+	// the value the page was given, which changes the page and reads as a hit.
+	words = withoutURLParams(words, req.URL)
+
 	// --- Stability probe -------------------------------------------------
 	logx.Run("Probing the target for stability")
 	if _, err := client.Do(ctx, req, nil); err != nil {
@@ -92,18 +96,18 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 	// known-nonexistent parameter MUST test negative, so any factor that junk trips
 	// is non-discriminating and gets dropped. We probe along two axes:
 	//
-	//  1. NAME LENGTH — a single junk name of varying length. A reflective page
+	//  1. NAME LENGTH - a single junk name of varying length. A reflective page
 	//     echoes the name back, so its body length scales with it; uniform-length
 	//     junk leaves that length factor looking stable, after which every real
 	//     word of a different length is falsely confirmed (the classic "whole
 	//     wordlist comes back" failure).
 	//
-	//  2. PARAMETER COUNT — junk *chunks* of varying size, up to the size we will
+	//  2. PARAMETER COUNT - junk *chunks* of varying size, up to the size we will
 	//     actually send while narrowing. A page whose length, word count, or line
 	//     count grows with the NUMBER of parameters echoed (a reflective page, or
 	//     one that lists "unknown parameters: a, b, c") trips those factors on
-	//     every multi-param chunk. A single-name probe can't see that — one junk
-	//     name yields the same word/line count as the baseline — so without a
+	//     every multi-param chunk. A single-name probe can't see that - one junk
+	//     name yields the same word/line count as the baseline - so without a
 	//     count axis the binary search explodes to test the entire wordlist one
 	//     name at a time before verification rejects each, costing ~2x the
 	//     wordlist in requests to ultimately find nothing.
@@ -130,7 +134,7 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 	logx.Info("Analysing HTTP response for anomalies")
 
 	// --- Heuristic extraction from the baseline body --------------------
-	extracted := heuristic(r1.Body)
+	extracted := withoutURLParams(heuristic(r1.Body), req.URL)
 	if len(extracted) > 0 {
 		logx.Good("Extracted %d parameter name(s) from the response for priority testing", len(extracted))
 	}
@@ -190,7 +194,7 @@ func Run(ctx context.Context, client *httpx.Client, cfg *config.Config, req http
 	// and every "hit" is noise. Discard rather than write thousands of junk rows.
 	if len(confirmed) > falsePositiveCeiling {
 		logx.ClearLine()
-		logx.Bad("Discarding %d hits for %s — implausibly many; the target appears to accept or echo arbitrary parameters rather than reveal real ones", len(confirmed), req.URL)
+		logx.Bad("Discarding %d hits for %s - implausibly many; the target appears to accept or echo arbitrary parameters rather than reveal real ones", len(confirmed), req.URL)
 		st.MarkDone(req.URL, res.Method, nil, nil)
 		return res, StatusEmpty
 	}
@@ -513,7 +517,7 @@ func heuristic(body string) []string {
 // frameworkKeys are hydration/bootstrap keys that SPA frameworks embed in the
 // page (e.g. Next.js __NEXT_DATA__). They look like JSON keys to the extractor
 // but are never user-facing parameters, and a framework echoes them back for any
-// input — so seeding them just manufactures false positives. We skip them.
+// input - so seeding them just manufactures false positives. We skip them.
 var frameworkKeys = map[string]bool{
 	"__NEXT_DATA__": true, "pageProps": true, "buildId": true, "isFallback": true,
 	"appGip": true, "scriptLoader": true, "runtimeConfig": true, "nextExport": true,
@@ -545,4 +549,20 @@ func isStaticAsset(raw string) bool {
 	}
 	ext := strings.ToLower(path.Ext(u.Path))
 	return staticAssetExt[ext]
+}
+
+// withoutURLParams drops names already in the target URL's query string.
+func withoutURLParams(words []string, target string) []string {
+	u, err := url.Parse(target)
+	if err != nil || u.RawQuery == "" {
+		return words
+	}
+	have := u.Query()
+	out := make([]string, 0, len(words))
+	for _, w := range words {
+		if _, ok := have[w]; !ok {
+			out = append(out, w)
+		}
+	}
+	return out
 }

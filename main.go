@@ -111,7 +111,7 @@ func main() {
 	if ctx.Err() != nil {
 		logx.ClearLine()
 		if cfg.StateFile != "" {
-			logx.Warn("Interrupted. Progress saved to %s — resume with --resume --state %s", cfg.StateFile, cfg.StateFile)
+			logx.Warn("Interrupted. Progress saved to %s - resume with --resume --state %s", cfg.StateFile, cfg.StateFile)
 		} else {
 			logx.Warn("Interrupted. (Tip: use --state <file> next time to make scans resumable.)")
 		}
@@ -324,7 +324,7 @@ func buildConfig() (*config.Config, []httpx.Request, []string, error) {
 	}
 	textFile := *flagText
 	// Always produce a single consolidated output file, even if the user didn't
-	// ask for one — bulk scans should never finish with results only on screen.
+	// ask for one - bulk scans should never finish with results only on screen.
 	if jsonFile == "" && textFile == "" {
 		jsonFile = "paramvoid_output.json"
 	}
@@ -542,11 +542,11 @@ func attachRateLogging(l *ratelimit.Limiter) {
 		last = time.Now()
 		switch reason {
 		case "rate-limit":
-			logx.Warn("Rate limiting detected — backing off, now ~%.1f req/s (auto-adjusting, not crashing)", rate)
+			logx.Warn("Rate limiting detected - backing off, now ~%.1f req/s (auto-adjusting, not crashing)", rate)
 		case "network":
-			logx.Warn("Network hiccup — slowing to ~%.1f req/s and retrying", rate)
+			logx.Warn("Network hiccup - slowing to ~%.1f req/s and retrying", rate)
 		case "recover":
-			logx.Info("Target looks healthy — ramping back up to ~%.1f req/s", rate)
+			logx.Info("Target looks healthy - ramping back up to ~%.1f req/s", rate)
 		}
 	})
 }
@@ -577,7 +577,7 @@ func printSummary(results []scan.Result, sent int64, elapsed time.Duration) {
 		medium += m
 		low += l
 	}
-	logx.Info("Done in %s — %d request(s) sent, %d parameter(s) across %d URL(s).",
+	logx.Info("Done in %s - %d request(s) sent, %d parameter(s) across %d URL(s).",
 		elapsed.Round(time.Millisecond), sent, total, len(results))
 	if high+medium+low > 0 {
 		logx.Info("Confidence: %d high, %d medium, %d low (low = reflection-only / static-asset / site-wide; keep for XSS leads, filter for real handlers).",
